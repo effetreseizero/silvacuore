@@ -42,7 +42,7 @@
     "image-conversion": "^2.1.1",
     "mathjax-angular": "2.1.1",
     "mathjs": "^10.6.4",
-    "ol": "^6.15.1",
+    "ol": "10.11.0",
     "plotly.js-dist": "^2.18.2",
     "proj4": "^2.8.1",
     "rxjs": "~6.6.0",

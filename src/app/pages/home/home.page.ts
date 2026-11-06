@@ -28,15 +28,15 @@ import {Vector as VectorSource ,OSM,Cluster} from "ol/source";
 import {GeoJSON} from "ol/format";
 import {Style,Icon,Fill,Circle,Stroke, Text as TextStyle, RegularShape} from 'ol/style';
 import {Tile,WebGLPoints,Layer, Vector as VectorLayer} from "ol/layer";
-import {Point} from "ol/geom";
+import {LineString, MultiPolygon, Point, Polygon} from "ol/geom";
 import { fromLonLat, toUserExtent } from "ol/proj";
 
-import {createEmpty, extend, getHeight, getWidth} from 'ol/extent';
+import {createEmpty, extend, getCenter, getHeight, getWidth} from 'ol/extent';
 
 
 import { User } from 'src/app/services/storage/user';
-import IconAnchorUnits from 'ol/style/IconAnchorUnits';
-import IconOrigin from 'ol/style/IconOrigin';
+//import IconAnchorUnits from 'ol/style/IconAnchorUnits';
+//import IconOrigin from 'ol/style/IconOrigin';
 
 
 @Component({
@@ -198,9 +198,9 @@ export class HomePage {
       image: new Icon(/** @type {olx.style.IconOptions} */ ({
         anchor: [0.5, 0],
         scale: 0.5,
-        anchorOrigin: IconOrigin.BOTTOM_LEFT, 
-        anchorXUnits: IconAnchorUnits.FRACTION,
-        anchorYUnits: IconAnchorUnits.PIXELS,
+        //anchorOrigin: IconOrigin.BOTTOM_LEFT, 
+        //anchorXUnits: IconAnchorUnits.FRACTION,
+        //anchorYUnits: IconAnchorUnits.PIXELS,
         opacity: 1,
         src: '../../assets/icons/icon_pin_128x128.png'
       }))
@@ -272,8 +272,32 @@ export class HomePage {
      });
       
       var clusterSource = new Cluster({
-        distance: 70,
+        distance: 10,
+        minDistance: 0,
         source: publicSurveysVectorSource,
+        geometryFunction: (feature) => {
+          const resolution = this.map.getView().getResolution();
+          const geometry = feature.getGeometry();
+
+          if (!geometry || resolution === undefined || resolution <= 5) {
+            return null;
+          }
+
+          if (geometry instanceof Polygon) {
+            return geometry.getInteriorPoint();
+          }
+          if (geometry instanceof LineString) {
+            return new Point(geometry.getCoordinateAt(0.5));
+          }
+          if (geometry instanceof Point) {
+            return geometry;
+          }
+          if (geometry instanceof MultiPolygon) {
+            return new Point(getCenter(geometry.getExtent()));
+          }
+
+          return null;
+        },
       });
   
       vector = new VectorLayer({

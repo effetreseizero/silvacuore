@@ -47,8 +47,8 @@ import {Point} from "ol/geom";
 import { fromLonLat , transform} from "ol/proj";
 
 
-import IconAnchorUnits from 'ol/style/IconAnchorUnits';
-import IconOrigin from 'ol/style/IconOrigin';
+//import IconAnchorUnits from 'ol/style/IconAnchorUnits';
+//import IconOrigin from 'ol/style/IconOrigin';
 
 
 //https://dev.to/saviosantos0808/real-time-localization-using-ionic-framework-and-google-spreadsheets-35pe
@@ -828,9 +828,9 @@ export class SurveyPage implements OnInit {
       image: new Icon(/** @type {olx.style.IconOptions} */ ({
         anchor: [0.5, 0],
         scale: 0.3,
-        anchorOrigin: IconOrigin.BOTTOM_LEFT, 
-        anchorXUnits: IconAnchorUnits.FRACTION,
-        anchorYUnits: IconAnchorUnits.PIXELS,
+        //anchorOrigin: IconOrigin.BOTTOM_LEFT, 
+        //anchorXUnits: IconAnchorUnits.FRACTION,
+        //anchorYUnits: IconAnchorUnits.PIXELS,
         opacity: 1,
         src: '../../assets/icon/map_poi.png'
       }))
