@@ -28,10 +28,10 @@ import {Vector as VectorSource ,OSM,Cluster} from "ol/source";
 import {GeoJSON} from "ol/format";
 import {Style,Icon,Fill,Circle,Stroke, Text as TextStyle, RegularShape} from 'ol/style';
 import {Tile,WebGLPoints,Layer, Vector as VectorLayer} from "ol/layer";
-import {LineString, MultiPolygon, Point, Polygon} from "ol/geom";
+import {Point} from "ol/geom";
 import { fromLonLat, toUserExtent } from "ol/proj";
 
-import {createEmpty, extend, getCenter, getHeight, getWidth} from 'ol/extent';
+import {createEmpty, extend, getHeight, getWidth} from 'ol/extent';
 
 
 import { User } from 'src/app/services/storage/user';
@@ -196,8 +196,8 @@ export class HomePage {
     
     var iconStyle = new Style({
       image: new Icon(/** @type {olx.style.IconOptions} */ ({
-        anchor: [0.5, 0],
-        scale: 0.5,
+        anchor: [0.5, 1],
+        scale: 0.4,
         //anchorOrigin: IconOrigin.BOTTOM_LEFT, 
         //anchorXUnits: IconAnchorUnits.FRACTION,
         //anchorYUnits: IconAnchorUnits.PIXELS,
@@ -233,7 +233,7 @@ export class HomePage {
         */
         style = new Style({
           image: new Circle({
-            radius: size>10?50:size*10,
+            radius: Math.min(50, 25 + size * 2),
             fill: fill,
             stroke: textStroke,
           }),
@@ -241,7 +241,7 @@ export class HomePage {
             text: size.toString(),
             fill: textFill,
             stroke: textStroke,
-            scale:3
+            scale: 2,
           }),
         });
       } else {
@@ -268,35 +268,19 @@ export class HomePage {
     pathReference.getDownloadURL().subscribe((geojson_url) => {
       var publicSurveysVectorSource = new VectorSource({
         url: geojson_url,
-        format: new GeoJSON
+        format: new GeoJSON({
+          dataProjection: 'EPSG:4326',
+          featureProjection: 'EPSG:3857',
+        }),
      });
       
       var clusterSource = new Cluster({
-        distance: 10,
-        minDistance: 0,
+        distance: 0,
+        minDistance: 20,
         source: publicSurveysVectorSource,
         geometryFunction: (feature) => {
-          const resolution = this.map.getView().getResolution();
           const geometry = feature.getGeometry();
-
-          if (!geometry || resolution === undefined || resolution <= 5) {
-            return null;
-          }
-
-          if (geometry instanceof Polygon) {
-            return geometry.getInteriorPoint();
-          }
-          if (geometry instanceof LineString) {
-            return new Point(geometry.getCoordinateAt(0.5));
-          }
-          if (geometry instanceof Point) {
-            return geometry;
-          }
-          if (geometry instanceof MultiPolygon) {
-            return new Point(getCenter(geometry.getExtent()));
-          }
-
-          return null;
+          return geometry instanceof Point ? geometry : null;
         },
       });
   

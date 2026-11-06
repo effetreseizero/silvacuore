@@ -79,7 +79,8 @@ export class OlMapComponent implements AfterViewInit {
     this.view = new View({
       center: fromLonLat(this.center),
       zoom: this.zoom,
-      maxZoom: 19
+      maxZoom: 19,
+      projection: 'EPSG:3857'
       //projection: this.projection,
     });
 
@@ -152,5 +153,4 @@ export class OlMapComponent implements AfterViewInit {
 
 
 }
-
 
