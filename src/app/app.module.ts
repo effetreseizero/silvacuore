@@ -33,6 +33,7 @@ import { ServiceWorkerModule } from '@angular/service-worker';
 import { environment } from '../environments/environment';
 import { SurveyHelperPopoverComponent } from './components/survey-helper-popover/survey-helper-popover.component';
 import { SurveyPreviewPopoverComponent } from './components/survey-preview-popover/survey-preview-popover.component';
+import { PrivacyConsentComponent } from './components/privacy-consent/privacy-consent.component';
 
 
 
@@ -42,6 +43,7 @@ import { SurveyPreviewPopoverComponent } from './components/survey-preview-popov
         SurveyHelperPopoverComponent,
         HelperPopoverComponent,
         SurveyPreviewPopoverComponent,
+        PrivacyConsentComponent,
     ],
     exports: [
     ],
