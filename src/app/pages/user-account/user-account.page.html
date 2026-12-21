@@ -25,6 +25,20 @@
       </ion-card-content>
     </ion-card>
 
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Privacy e comunicazioni</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <ion-item lines="none">
+          <ion-label class="ion-text-wrap">Ricevi email da SilvaCuore (avvisi sulle tue segnalazioni e comunicazioni sul progetto)</ion-label>
+          <ion-toggle slot="end" [checked]="emailConsent" [disabled]="emailConsent === null || savingConsent"
+            (ionChange)="changeEmailConsent($event)"></ion-toggle>
+        </ion-item>
+        <p *ngIf="privacyPolicyUrl"><a [href]="privacyPolicyUrl" target="_blank" rel="noopener">Informativa privacy</a></p>
+      </ion-card-content>
+    </ion-card>
+
 
     
     

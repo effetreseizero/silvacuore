@@ -31,7 +31,7 @@ import {CameraSource} from '@capacitor/camera'
 
 
 //https://ionicframework.com/docs/angular/your-first-app/2-taking-photos
-import { PhotoService, Photo } from '../../services/photo/photo.service';
+import { PhotoService, Photo, PhotoCancelledError } from '../../services/photo/photo.service';
 
 
 //https://medium.com/runic-software/a-simple-guide-to-openlayers-in-angular-b10f6feb3df1
@@ -465,6 +465,14 @@ export class SurveyPage implements OnInit {
                     this.preventBack = false;
                     this.navController.back();
                   });
+                }).catch(async(error)=>{
+                  loading.dismiss();
+                  const errorAlert = await this.alertController.create({
+                    header: 'Salvataggio non riuscito',
+                    message: 'Le modifiche non sono state registrate. Controlla la connessione e riprova.',
+                    buttons: ['Ok']
+                  });
+                  await errorAlert.present();
                 });
               }
             }
@@ -564,7 +572,21 @@ export class SurveyPage implements OnInit {
         role = await (await actionSheet.onDidDismiss()).role;
       }
       */
-      const capturedPhoto = await this.photoService.addNewToGallery();
+      let capturedPhoto: Photo;
+      try {
+        capturedPhoto = await this.photoService.addNewToGallery();
+      } catch (error) {
+        if (!(error instanceof PhotoCancelledError)) {
+          console.error('Errore nell\'acquisizione della foto', error);
+          const errorAlert = await this.alertController.create({
+            header: 'Impossibile aggiungere la foto',
+            message: 'Controlla che il browser possa usare fotocamera e foto. Su iPhone: Impostazioni > Safari > Fotocamera > Consenti, poi riprova.',
+            buttons: ['Ok']
+          });
+          await errorAlert.present();
+        }
+        return;
+      }
       if(position!=null){
         this.photos[position]= capturedPhoto;
       }else{
@@ -605,20 +627,23 @@ export class SurveyPage implements OnInit {
 
   async getGpsPosition(){
     Geolocation.getCurrentPosition().then(async(resp) => {
-      this.surveyForm.value["latitudine"]=resp.coords.latitude;
-      this.surveyForm.value["longitudine"]=resp.coords.longitude;
-      this.surveyForm.value["quota"]=resp.coords.altitude||0;
-      this.surveyForm.value["accuratezza"]=resp.coords.accuracy||-1;
+      //patchValue: scrivere su surveyForm.value non persiste, il valore viene ricalcolato a ogni modifica del form
+      this.surveyForm.patchValue({
+        latitudine: resp.coords.latitude,
+        longitudine: resp.coords.longitude,
+        quota: resp.coords.altitude||0,
+        accuratezza: resp.coords.accuracy||-1,
+      });
 
       this.gpsPositionSetted = true;
 
       this.surveyPositionVectorSource.clear();
       let surveyPositionFeature = new Feature();
       
-      surveyPositionFeature.setGeometry(new Point(fromLonLat([this.surveyForm.value["longitudine"], this.surveyForm.value["latitudine"]])));
+      surveyPositionFeature.setGeometry(new Point(fromLonLat([this.surveyForm.getRawValue()["longitudine"], this.surveyForm.getRawValue()["latitudine"]])));
       this.surveyPositionVectorSource.addFeature(surveyPositionFeature)
 
-      this.olMapComponentSurvey.centerOn(this.surveyForm.value["longitudine"],this.surveyForm.value["latitudine"]);
+      this.olMapComponentSurvey.centerOn(this.surveyForm.getRawValue()["longitudine"],this.surveyForm.getRawValue()["latitudine"]);
 
       const toast = await this.toastController.create({
         cssClass:"basic-toast",
@@ -676,20 +701,22 @@ export class SurveyPage implements OnInit {
     let mapClickCB = (evt)=>{
       // convert coordinate to EPSG-4326
       let coords = transform(evt.coordinate, 'EPSG:3857', 'EPSG:4326');
-      this.surveyForm.value["latitudine"]=coords[1];
-      this.surveyForm.value["longitudine"]=coords[0];
-      this.surveyForm.value["quota"]=0;
-      this.surveyForm.value["accuratezza"]=1;
+      this.surveyForm.patchValue({
+        latitudine: coords[1],
+        longitudine: coords[0],
+        quota: 0,
+        accuratezza: 1,
+      });
 
       this.gpsPositionSetted = true;
 
       this.surveyPositionVectorSource.clear();
       let surveyPositionFeature = new Feature();
       
-      surveyPositionFeature.setGeometry(new Point(fromLonLat([this.surveyForm.value["longitudine"], this.surveyForm.value["latitudine"]])));
+      surveyPositionFeature.setGeometry(new Point(fromLonLat([this.surveyForm.getRawValue()["longitudine"], this.surveyForm.getRawValue()["latitudine"]])));
       this.surveyPositionVectorSource.addFeature(surveyPositionFeature)
 
-      this.olMapComponentSurvey.centerOn(this.surveyForm.value["longitudine"],this.surveyForm.value["latitudine"]);
+      this.olMapComponentSurvey.centerOn(this.surveyForm.getRawValue()["longitudine"],this.surveyForm.getRawValue()["latitudine"]);
 
       //this.presentToastWithOptions();
       this.map.un('singleclick', mapClickCB);
@@ -704,30 +731,48 @@ export class SurveyPage implements OnInit {
       cssClass: 'coords-edit-css',
       showBackdrop: true,
       componentProps: {
-        'latitude': this.surveyForm.value["latitudine"],
-        'longitude': this.surveyForm.value["longitudine"],
-        'altitude': this.surveyForm.value["quota"],
-        'accuracy': this.surveyForm.value["accuratezza"],
+        'latitude': this.surveyForm.getRawValue()["latitudine"],
+        'longitude': this.surveyForm.getRawValue()["longitudine"],
+        'altitude': this.surveyForm.getRawValue()["quota"],
+        'accuracy': this.surveyForm.getRawValue()["accuratezza"],
         'status': this.newsurvey?"new":this.survey["status"]
       }
     });
     let model_inserted = false;
     modal.onDidDismiss().then(async({data,role}) => {
       if (role==="confirm"){
-        this.surveyForm.value["latitudine"] = data.latitude;
-        this.surveyForm.value["longitudine"] = data.longitude;
-        this.surveyForm.value["quota"] = data.altitude;
-        this.surveyForm.value["accuratezza"] = data.accuracy;
+        //ion-input restituisce stringhe: converto in numero accettando anche la virgola decimale
+        const toNumber = (v) => (typeof v === "number") ? v : parseFloat(String(v ?? "").replace(",", "."));
+        const latitude = toNumber(data.latitude);
+        const longitude = toNumber(data.longitude);
+        if (!isFinite(latitude) || !isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+          const toast = await this.toastController.create({
+            color: "danger",
+            message: "Coordinate non valide: latitudine tra -90 e 90, longitudine tra -180 e 180",
+            position: "top",
+            duration: 4000
+          });
+          toast.present();
+          return;
+        }
+        const altitude = toNumber(data.altitude);
+        const accuracy = toNumber(data.accuracy);
+        this.surveyForm.patchValue({
+          latitudine: latitude,
+          longitudine: longitude,
+          quota: isFinite(altitude) ? altitude : 0,
+          accuratezza: isFinite(accuracy) ? accuracy : -1,
+        });
 
         this.gpsPositionSetted = true;
 
         this.surveyPositionVectorSource.clear();
         let surveyPositionFeature = new Feature();
         
-        surveyPositionFeature.setGeometry(new Point(fromLonLat([this.surveyForm.value["longitudine"], this.surveyForm.value["latitudine"]])));
+        surveyPositionFeature.setGeometry(new Point(fromLonLat([this.surveyForm.getRawValue()["longitudine"], this.surveyForm.getRawValue()["latitudine"]])));
         this.surveyPositionVectorSource.addFeature(surveyPositionFeature)
 
-        this.olMapComponentSurvey.centerOn(this.surveyForm.value["longitudine"],this.surveyForm.value["latitudine"]);
+        this.olMapComponentSurvey.centerOn(this.surveyForm.getRawValue()["longitudine"],this.surveyForm.getRawValue()["latitudine"]);
         
       }
     });
@@ -740,10 +785,10 @@ export class SurveyPage implements OnInit {
 
   async presentToastWithOptions() {
     let gps_data = "";
-    gps_data+="<p>Latitudine: "+this.surveyForm.value["latitudine"];
-    gps_data+="<\p><p>Longitudine: "+this.surveyForm.value["longitudine"];
-    gps_data+="<\p><p>Quota: "+this.surveyForm.value["quota"];
-    gps_data+=" Accuratezza: "+this.surveyForm.value["accuratezza"]+"";
+    gps_data+="<p>Latitudine: "+this.surveyForm.getRawValue()["latitudine"];
+    gps_data+="<\p><p>Longitudine: "+this.surveyForm.getRawValue()["longitudine"];
+    gps_data+="<\p><p>Quota: "+this.surveyForm.getRawValue()["quota"];
+    gps_data+=" Accuratezza: "+this.surveyForm.getRawValue()["accuratezza"]+"";
     const toast = await this.toastController.create({
       header: 'Coordinate della segnalazione',
       message: gps_data,

@@ -1,0 +1,27 @@
+// Regole Firestore per i consensi privacy/email (collection users/{uid}).
+// NON e' un file di regole completo: le regole Firestore attuali non sono nel repo (vedi nota nel vault).
+// Va INSERITO dentro "match /databases/{database}/documents { ... }" delle regole in console,
+// dopo averle scaricate e salvate nel repo.
+//
+// - ognuno legge e scrive solo il proprio documento;
+// - l'app puo' modificare solo i campi dei consensi: un vecchio documento users/{uid} con altri campi
+//   (uid, email, displayName... scritti da versioni precedenti dell'app) resta valido, ma quei campi
+//   non possono essere cambiati dal client;
+// - niente cancellazione dal client;
+// - le Cloud Functions (Admin SDK) non sono soggette a queste regole.
+
+match /users/{uid} {
+  function consentFields() {
+    return ['privacy_accepted', 'privacy_version', 'privacy_accepted_at', 'email_consent', 'email_consent_at'];
+  }
+
+  allow read: if request.auth != null && request.auth.uid == uid;
+
+  allow create: if request.auth != null && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(consentFields());
+
+  allow update: if request.auth != null && request.auth.uid == uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(consentFields());
+
+  allow delete: if false;
+}
