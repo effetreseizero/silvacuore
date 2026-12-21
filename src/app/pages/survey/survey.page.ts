@@ -31,7 +31,7 @@ import {CameraSource} from '@capacitor/camera'
 
 
 //https://ionicframework.com/docs/angular/your-first-app/2-taking-photos
-import { PhotoService, Photo } from '../../services/photo/photo.service';
+import { PhotoService, Photo, PhotoCancelledError } from '../../services/photo/photo.service';
 
 
 //https://medium.com/runic-software/a-simple-guide-to-openlayers-in-angular-b10f6feb3df1
@@ -564,7 +564,21 @@ export class SurveyPage implements OnInit {
         role = await (await actionSheet.onDidDismiss()).role;
       }
       */
-      const capturedPhoto = await this.photoService.addNewToGallery();
+      let capturedPhoto: Photo;
+      try {
+        capturedPhoto = await this.photoService.addNewToGallery();
+      } catch (error) {
+        if (!(error instanceof PhotoCancelledError)) {
+          console.error('Errore nell\'acquisizione della foto', error);
+          const errorAlert = await this.alertController.create({
+            header: 'Impossibile aggiungere la foto',
+            message: 'Controlla che il browser possa usare fotocamera e foto. Su iPhone: Impostazioni > Safari > Fotocamera > Consenti, poi riprova.',
+            buttons: ['Ok']
+          });
+          await errorAlert.present();
+        }
+        return;
+      }
       if(position!=null){
         this.photos[position]= capturedPhoto;
       }else{
