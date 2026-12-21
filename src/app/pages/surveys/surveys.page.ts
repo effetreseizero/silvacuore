@@ -101,8 +101,15 @@ export class SurveysPage implements OnInit {
         {
           text: 'Ok',
           handler: () => {
-            this.surveysService.delete_surveys_document(recordId);
-            console.log('Confirm Ok');
+            this.surveysService.delete_surveys_document(recordId).catch(async (error) => {
+              console.error('Cancellazione non riuscita', error);
+              const errorAlert = await this.alertController.create({
+                header: 'Cancellazione non riuscita',
+                message: 'La segnalazione non è stata cancellata. Riprova più tardi.',
+                buttons: ['Ok']
+              });
+              await errorAlert.present();
+            });
           }
         }
       ]

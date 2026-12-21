@@ -184,76 +184,65 @@ export class SurveysService {
   }
 
   async update_surveys_document(surveyID, data, photos) {
+    console.log("update_surveys_document");
+    const docRef = this.firestore.doc(this.collectionName + '/' + surveyID);
 
-    debugger;
+    //TO DO https://code.build/p/firestore-dates-and-timestamps-WjGiiQ
+    data['modified_time'] = Date.now();
 
     try {
-      console.log("update_surveys_document");
-
-      //https://www.nuomiphp.com/eplan/en/2152.html
-      let dt = new Date();
-
-      //TO DO https://code.build/p/firestore-dates-and-timestamps-WjGiiQ
-      data['modified_time'] = dt.getTime();
-
-
-
-      // If Online update the image to Cloud Storage.
+      // Offline: aggiorno solo i dati (Firestore li accoda), le foto restano quelle attuali
       if (!navigator.onLine) {
-        await this.firestore.doc(this.collectionName + '/' + surveyID).update(data);
-      } else {
-        if (photos.length > 0) {
+        await docRef.update(data);
+        return;
+      }
 
-          data['status'] = "sent";
-          await this.firestore.doc(this.collectionName + '/' + surveyID).update(data);
-          // 2 - Upload the image to Cloud Storage.
+      // Stato e proprietario si leggono dal documento: chi modifica puo' essere il manager, non l'autore
+      const existing: any = (await docRef.get().toPromise()).data() || {};
+      const ownerUid = existing.user_uid || this.user.uid;
 
-          //delete photo field
+      // Solo una segnalazione creata offline (senza foto) passa a "sent" quando le si aggiungono le foto.
+      // Prima qualsiasi modifica online la rimetteva in "sent", anche se era in revisione.
+      if (existing.status === "sent_nophoto" && photos.length > 0) {
+        data['status'] = "sent";
+      }
+      await docRef.update(data);
 
-          let imagedata = {};
-          for (let i = 0; i < 3; i++) {
-            imagedata["photo_" + i + "_imageurl"] = ""
-            imagedata["photo_" + i + "_storageuri"] = "";
+      if (photos.length === 0) {
+        return;
+      }
 
-          }
-          await this.firestore.doc(this.collectionName + '/' + surveyID).update(imagedata);
+      // Scarico e comprimo TUTTE le foto prima di caricarne qualcuna: le foto gia' presenti
+      // arrivano dai download URL degli stessi path che verranno sovrascritti
+      //https://github.com/WangYuLue/image-conversion
+      const blobs = await Promise.all(photos.map(async (photo) => {
+        const blob = await fetch(photo.webviewPath).then(r => r.blob());
+        return compress(blob, { quality: 0.7, height: 1080 });
+      }));
 
-          //update new photo
-
-          const promiseArray = [];
-          for (let i = 0; i < photos.length; i++) {
-
-            let blob = await fetch(photos[i].webviewPath).then(r => r.blob());
-            //compress
-            //https://github.com/WangYuLue/image-conversion
-            //https://stackoverflow.com/questions/14672746/how-to-compress-an-image-via-javascript-in-the-browser
-
-            promiseArray.push(compress(blob, {
-              quality: 0.7,
-              height: 1080,
-            }))
-          }
-          await Promise.all(promiseArray).then((values) => {
-            for (let i = 0; i < values.length; i++) {
-              var filePath = 'users_photo/' + this.user.uid + '/' + surveyID + '/' + i + "." + photos[i].filetype;
-              // Create file metadata including the content type
-              var metadata = {
-                contentType: 'image/' + photos[i].filetype,
-              };
-              this.firestorage.ref(filePath).put(values[i], metadata).then((fileSnapshot) => {
-                fileSnapshot.ref.getDownloadURL().then((url) => {
-                  let imagedata = {};
-                  imagedata["photo_" + i + "_imageurl"] = url;
-                  imagedata["photo_" + i + "_storageuri"] = fileSnapshot.metadata.fullPath;
-                  this.firestore.doc(this.collectionName + '/' + surveyID).update(imagedata);
-                });
-              });
-            }
-          })
+      const imagedata = {};
+      const uploadedPaths = [];
+      for (let i = 0; i < 3; i++) {
+        if (i < blobs.length) {
+          const filePath = 'users_photo/' + ownerUid + '/' + surveyID + '/' + i + "." + photos[i].filetype;
+          const fileSnapshot = await this.firestorage.ref(filePath).put(blobs[i], { contentType: 'image/' + photos[i].filetype });
+          imagedata["photo_" + i + "_imageurl"] = await fileSnapshot.ref.getDownloadURL();
+          imagedata["photo_" + i + "_storageuri"] = fileSnapshot.metadata.fullPath;
+          uploadedPaths.push(fileSnapshot.metadata.fullPath);
+        } else {
+          imagedata["photo_" + i + "_imageurl"] = "";
+          imagedata["photo_" + i + "_storageuri"] = "";
         }
       }
+      // Un solo update a upload completati: se un upload fallisce i campi foto del documento non vengono toccati
+      await docRef.update(imagedata);
+
+      // Rimuovo le foto precedenti non piu' referenziate (foto tolte o estensione cambiata)
+      const stalePaths = this.photoStoragePaths(existing).filter(path => !uploadedPaths.includes(path));
+      await this.deleteStorageFiles(stalePaths);
     } catch (error) {
-      console.error('There was an error uploading a file to Cloud Storage:', error);
+      console.error('Errore durante l\'aggiornamento della segnalazione ' + surveyID + ':', error);
+      throw error;
     }
   }
 
@@ -272,30 +261,37 @@ export class SurveysService {
   }
 
   async delete_surveys_document(surveyID) {
+    const docRef = this.firestore.doc(this.collectionName + '/' + surveyID);
+    const survey: any = (await docRef.get().toPromise()).data() || {};
 
-    //delete survey photos directory
-    this.firestore.doc(this.collectionName + '/' + surveyID).get().toPromise().then((survey) => {
-      var surveyStoragePath = 'users_photo/' + this.user.uid + '/' + surveyID;
-      Promise.all([
-        //https://bezkoder.com/firebase-storage-angular-10-file-upload/
-        this.firestorage.ref(surveyStoragePath).child("0.jpeg").delete(),
-        this.firestorage.ref(surveyStoragePath).child("1.jpeg").delete(),
-        this.firestorage.ref(surveyStoragePath).child("2.jpeg").delete(),
-      ]).then(() => {
-        //then mark as deleted
-        //https://www.nuomiphp.com/eplan/en/2152.html
-        let data =
-        {
-          deleted: true,
-          deletedTime: Date.now()
-
-        }
-        this.firestore.doc(this.collectionName + '/' + surveyID).update(data);
-      })
+    // Prima marco la segnalazione come cancellata, poi rimuovo le foto: se la marcatura fallisce le foto restano.
+    //https://www.nuomiphp.com/eplan/en/2152.html
+    await docRef.update({
+      deleted: true,
+      deletedTime: Date.now()
     });
 
+    // I path veri sono nel documento (photo_i_storageuri): includono l'uid dell'autore e l'estensione reale.
+    // Prima si costruivano con l'uid di chi cancella e sempre ".jpeg", e Promise.all riceveva Observable:
+    // le foto del manager, le png e gli errori andavano persi.
+    await this.deleteStorageFiles(this.photoStoragePaths(survey));
   }
 
+  private photoStoragePaths(survey: any): string[] {
+    return [0, 1, 2]
+      .map(i => survey["photo_" + i + "_storageuri"])
+      .filter(path => !!path);
+  }
 
+  // Cancellazione best-effort: un file gia' assente non e' un errore, gli altri errori si loggano senza bloccare.
+  private async deleteStorageFiles(paths: string[]): Promise<void> {
+    await Promise.all(paths.map(path =>
+      this.firestorage.ref(path).delete().toPromise().catch((error) => {
+        if (error?.code !== 'storage/object-not-found') {
+          console.warn('Impossibile cancellare ' + path + ':', error);
+        }
+      })
+    ));
+  }
 
 }
