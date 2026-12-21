@@ -199,8 +199,15 @@ export class SurveysManagerPage implements OnInit {
         {
           text: 'Ok',
           handler: () => {
-            this.surveysService.delete_surveys_document(recordId);
-            console.log('Confirm Ok');
+            this.surveysService.delete_surveys_document(recordId).catch(async (error) => {
+              console.error('Cancellazione non riuscita', error);
+              const errorAlert = await this.alertController.create({
+                header: 'Cancellazione non riuscita',
+                message: 'La segnalazione non è stata cancellata. Riprova più tardi.',
+                buttons: ['Ok']
+              });
+              await errorAlert.present();
+            });
           }
         }
       ]
@@ -284,9 +291,8 @@ export class SurveysManagerPage implements OnInit {
         {
           text: 'Ok',
           handler: () => {
-            this.publicSurveysStore.removePublicSurvey(recordId,"review").then(()=>{
-              //this.segmentSelected = 1;
-            });
+            this.publicSurveysStore.removePublicSurvey(recordId,"review")
+              .catch((error) => this.showPublicGeoJsonError(error));
           }
         }
       ]
@@ -311,9 +317,8 @@ export class SurveysManagerPage implements OnInit {
         {
           text: 'Ok',
           handler: () => {
-            this.publicSurveysStore.addPublicSurvey(recordId).then(()=>{
-              //this.segmentSelected = 2;
-            });
+            this.publicSurveysStore.addPublicSurvey(recordId)
+              .catch((error) => this.showPublicGeoJsonError(error));
           }
         }
       ]
@@ -368,8 +373,8 @@ export class SurveysManagerPage implements OnInit {
         {
           text: 'Ok',
           handler: () => {
-            this.publicSurveysStore.removePublicSurvey(recordId,"archive").then(()=>{
-            });;
+            this.publicSurveysStore.removePublicSurvey(recordId,"archive")
+              .catch((error) => this.showPublicGeoJsonError(error));
           }
         }
       ]
@@ -378,6 +383,19 @@ export class SurveysManagerPage implements OnInit {
     await alert.present();
 
     
+  }
+
+  /**
+   * Errore nell'aggiornare la mappa pubblica: il file non e' stato modificato e lo stato della segnalazione e' invariato.
+   */
+  private async showPublicGeoJsonError(error) {
+    console.error('Aggiornamento della mappa pubblica non riuscito', error);
+    const alert = await this.alertController.create({
+      header: 'Operazione non riuscita',
+      message: 'Non è stato possibile aggiornare la mappa pubblica, la segnalazione non è stata spostata. Controlla la connessione e riprova.',
+      buttons: ['Ok']
+    });
+    await alert.present();
   }
 
   exportSurveyList(){
