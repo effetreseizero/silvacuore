@@ -21,6 +21,7 @@ import { AngularFireModule } from '@angular/fire/compat';
 import { AngularFirestoreModule } from '@angular/fire/compat/firestore';
 import { AngularFireDatabaseModule } from '@angular/fire/compat/database';
 import { AngularFireAuthModule } from '@angular/fire/compat/auth';
+import { AngularFireFunctionsModule, REGION } from '@angular/fire/compat/functions';
 
 //https://dev.to/saviosantos0808/real-time-localization-using-ionic-framework-and-google-spreadsheets-35pe
 import { Geolocation } from '@capacitor/geolocation';
@@ -58,11 +59,13 @@ import { SurveyPreviewPopoverComponent } from './components/survey-preview-popov
         
         AngularFirestoreModule.enablePersistence(),
         AngularFireAuthModule,
+        AngularFireFunctionsModule,
         ServiceWorkerModule.register('ngsw-worker.js', { enabled: environment.production }),
         HttpClientModule
     ],
     providers: [
         { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
+        { provide: REGION, useValue: 'europe-west1' },
         OlMapComponent
     ],
     bootstrap: [AppComponent]

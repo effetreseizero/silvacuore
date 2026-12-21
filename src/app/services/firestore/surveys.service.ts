@@ -18,6 +18,9 @@ import { from, TimeoutError } from 'rxjs';
 import { compress, compressAccurately } from 'image-conversion';
 import { Firestore } from 'firebase/firestore';
 
+import { SendMailinglistService } from '../mail/send-mailinglist.service';
+
+
 
 @Injectable({
   providedIn: 'root'
@@ -32,7 +35,9 @@ export class SurveysService {
     private firestore: AngularFirestore,
     private fireauth: AngularFireAuth,
     private firestorage: AngularFireStorage,
-    private coreFacade: CoreFacade
+    private coreFacade: CoreFacade,
+    private sendMailinglistService: SendMailinglistService
+
   ) {
 
     this.user = null;
@@ -138,8 +143,18 @@ export class SurveysService {
     try {
       this.firestore.collection(this.collectionName).add(data).then(async (messageRef) => {
 
-        // If Online Upload the image to Cloud Storage.
+        // If Online 
         if (navigator.onLine) {
+
+          //send email to reviewer
+          this.sendMailinglistService.sendToMailingList({
+            senderName: 'Treenote',
+            message: `Nuova segnalazione registrata. ID: ${messageRef.id}`
+          }).subscribe({
+            error: (error) => console.error('There was an error sending the mailing-list email:', error)
+          });
+
+          //Upload the image to Cloud Storage.
           const promiseArray = [];
           for (let i = 0; i < photos.length; i++) {
 
@@ -250,6 +265,7 @@ export class SurveysService {
               });
             }
           })
+          
         }
       }
     } catch (error) {
