@@ -69,6 +69,14 @@
             },
             "ci": {
               "progress": false
+            },
+            "emulator": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.emulator.ts"
+                }
+              ]
             }
           }
         },
@@ -83,6 +91,9 @@
             },
             "ci": {
               "progress": false
+            },
+            "emulator": {
+              "browserTarget": "app:build:emulator"
             }
           }
         },

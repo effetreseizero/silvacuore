@@ -21,6 +21,9 @@ import { AngularFireModule } from '@angular/fire/compat';
 import { AngularFirestoreModule } from '@angular/fire/compat/firestore';
 import { AngularFireDatabaseModule } from '@angular/fire/compat/database';
 import { AngularFireAuthModule } from '@angular/fire/compat/auth';
+import { USE_EMULATOR as USE_AUTH_EMULATOR } from '@angular/fire/compat/auth';
+import { USE_EMULATOR as USE_FIRESTORE_EMULATOR } from '@angular/fire/compat/firestore';
+import { USE_EMULATOR as USE_STORAGE_EMULATOR } from '@angular/fire/compat/storage';
 
 //https://dev.to/saviosantos0808/real-time-localization-using-ionic-framework-and-google-spreadsheets-35pe
 import { Geolocation } from '@capacitor/geolocation';
@@ -52,7 +55,7 @@ import { SurveyPreviewPopoverComponent } from './components/survey-preview-popov
             mode: 'md'
         }),
         AppRoutingModule,
-        AngularFireModule.initializeApp(firebaseConfig),
+        AngularFireModule.initializeApp(environment.firebaseConfig || firebaseConfig),
         AngularFireDatabaseModule,
         AngularFirestoreModule,
         
@@ -63,7 +66,11 @@ import { SurveyPreviewPopoverComponent } from './components/survey-preview-popov
     ],
     providers: [
         { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
-        OlMapComponent
+        OlMapComponent,
+        // Firebase Emulator Suite (solo configurazione "emulator", vedi firebase.emulator.json)
+        { provide: USE_AUTH_EMULATOR, useValue: environment.useEmulators ? ['http://localhost:9099', { disableWarnings: true }] : undefined },
+        { provide: USE_FIRESTORE_EMULATOR, useValue: environment.useEmulators ? ['localhost', 8080] : undefined },
+        { provide: USE_STORAGE_EMULATOR, useValue: environment.useEmulators ? ['localhost', 9199] : undefined },
     ],
     bootstrap: [AppComponent]
 })

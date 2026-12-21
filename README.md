@@ -36,8 +36,8 @@ SilvaCuore is an open-source application designed to facilitate the collection, 
 Clone the repository:
 
 ```bash
-git clone https://github.com/effetreseizero/treenote.git
-cd treenote
+git clone https://github.com/effetreseizero/silvacuore.git
+cd silvacuore
 npm install
 ```
 
@@ -46,6 +46,29 @@ Run in development mode:
 ```bash
 ionic serve
 ```
+
+### Firebase credentials
+
+`src/app/credentials.ts` is not in the repository (`.gitignore`). Create it from the template and paste the web app
+config from the Firebase console (Project settings > Your apps):
+
+```bash
+cp src/app/credentials.example.ts src/app/credentials.ts
+```
+
+### Local development with the Firebase Emulator Suite
+
+Runs the app against local Auth, Firestore and Storage emulators (project `demo-silvacuore`): no Firebase account,
+no real credentials, no production data. Rules used: `firebase-rules/emulator/` (test rules, not the production ones).
+
+```bash
+npm run emulators         # terminal 1: emulators + UI on http://localhost:4000 (data kept in ./emulator-data)
+npm run serve:emulator    # terminal 2: app on http://localhost:8100
+```
+
+- "Login con Google" opens the emulator's fake account page: create a test user (email already verified).
+- To test the manager: in the emulator UI create `roles/{uid}` with `isAdmin: true` (uid from the Auth tab).
+- Stop the emulators with Ctrl+C so that the data is exported to `./emulator-data`.
 
 ### Docker (Development Container)
 

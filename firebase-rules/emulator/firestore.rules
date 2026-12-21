@@ -1,0 +1,43 @@
+rules_version = '2';
+// REGOLE DI PROVA PER GLI EMULATORI LOCALI (firebase.emulator.json), NON quelle di produzione.
+// Le regole Firestore di produzione non sono nel repo: queste ne simulano il comportamento atteso.
+// Il blocco users/{uid} e' una copia di firebase-rules/firestore-users-consent.rules: tenerli allineati.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    match /surveys/{surveyId} {
+      // la preview della mappa pubblica legge le segnalazioni anche senza login
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.user_uid == request.auth.uid;
+      allow update: if signedIn() && (resource.data.user_uid == request.auth.uid || isAdmin());
+      allow delete: if false;
+    }
+
+    match /roles/{uid} {
+      // i ruoli si assegnano a mano dall'interfaccia degli emulatori (http://localhost:4000)
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      function consentFields() {
+        return ['privacy_accepted', 'privacy_version', 'privacy_accepted_at', 'email_consent', 'email_consent_at'];
+      }
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(consentFields());
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(consentFields());
+      allow delete: if false;
+    }
+  }
+}
