@@ -30,7 +30,7 @@ npm-debug.log*
 /.firebase
 /coverage
 /dist
-/node_modules
+*node_modules
 /platforms
 /plugins
 /www
