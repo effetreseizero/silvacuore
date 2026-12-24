@@ -1,4 +1,6 @@
 import { Injectable } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
+import { filter, take } from 'rxjs/operators';
 
 import { AngularFirestore } from '@angular/fire/compat/firestore';
 import { AngularFireAuth } from '@angular/fire/compat/auth';
@@ -26,6 +28,9 @@ export class ConsentService {
   // utente gia' controllato in questa sessione: authState puo' emettere piu' volte lo stesso utente
   private checkedUid: string = null;
 
+  // false mentre il consenso si sta verificando o chiedendo: le altre finestre (es. guida della home) aspettano
+  private settled$ = new BehaviorSubject<boolean>(false);
+
   constructor(
     private firestore: AngularFirestore,
     private fireAuth: AngularFireAuth,
@@ -39,15 +44,26 @@ export class ConsentService {
     this.fireAuth.authState.subscribe((user) => {
       if (!user) {
         this.checkedUid = null;
+        this.settled$.next(true);
         return;
       }
       // chi non ha ancora verificato l'email non puo' usare l'app: il consenso si chiede dopo la verifica
-      if (!user.emailVerified || user.uid === this.checkedUid) {
+      if (!user.emailVerified) {
+        this.settled$.next(true);
+        return;
+      }
+      if (user.uid === this.checkedUid) {
         return;
       }
       this.checkedUid = user.uid;
-      this.ensureConsent(user.uid);
+      this.settled$.next(false);
+      this.ensureConsent(user.uid).finally(() => this.settled$.next(true));
     });
+  }
+
+  /** Si risolve quando non c'e' nessun popup di consenso aperto o in arrivo. */
+  public whenSettled(): Promise<boolean> {
+    return this.settled$.pipe(filter(settled => settled), take(1)).toPromise();
   }
 
   public async getConsent(uid: string): Promise<UserConsent | null> {
@@ -75,15 +91,14 @@ export class ConsentService {
   }
 
   private async ensureConsent(uid: string): Promise<void> {
-    let consent: UserConsent | null;
+    let consent: UserConsent | null = null;
     try {
       consent = await this.getConsent(uid);
     } catch (error) {
-      // es. offline senza copia in cache: si riprova al prossimo accesso invece di chiedere di nuovo
-      // il consenso a chi l'ha gia' dato
+      // Dopo la prima lettura il documento resta nella cache del dispositivo: una lettura fallita vuol dire
+      // in pratica "dispositivo nuovo e offline", proprio il caso in cui il consenso potrebbe mancare.
+      // Meglio chiederlo una volta di troppo che lasciar usare l'app senza.
       console.warn('Impossibile leggere i consensi dell\'utente', error);
-      this.checkedUid = null;
-      return;
     }
     if (consent?.privacy_accepted && consent.privacy_version === PRIVACY_POLICY_VERSION) {
       return;

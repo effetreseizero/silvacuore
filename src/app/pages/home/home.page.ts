@@ -17,6 +17,7 @@ import { AngularFireStorage } from '@angular/fire/compat/storage';
 import { SurveysService} from '../../services/firestore/surveys.service';
 
 import { UserOptionsService } from '../../services/options/user-options.service'
+import { ConsentService } from '../../services/consent/consent.service';
 
 import { ModalController } from '@ionic/angular';
 import { HomeHelperPage } from '../../modal/home-helper/home-helper.page';
@@ -61,7 +62,8 @@ export class HomePage {
     private surveyService: SurveysService,
     private userOptionsService: UserOptionsService,
     private firestorage: AngularFireStorage,
-    private toastController: ToastController
+    private toastController: ToastController,
+    private consentService: ConsentService
   ) {}
 
 
@@ -78,6 +80,11 @@ export class HomePage {
     setTimeout(async ()=>{
       let modal;
       if(this.user){
+        // la guida non deve coprire il popup privacy: si aspetta che il consenso sia stato gestito
+        await this.consentService.whenSettled();
+        if(!this.user){
+          return; // consenso rifiutato: logout
+        }
         this.userOptionsService.readHomeHelper().then(async (toshow)=>{
           if(!toshow.value){
             modal = await this.popoverController.create({
