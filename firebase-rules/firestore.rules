@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+  	match /roles/{role} {
+    	allow read: if resource.id == request.auth.uid;
+    }
+ 
+  	match /surveys/{survey} {
+    
+    	function hasRole(userRole) {    
+ 				return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data[userRole]
+			}
+    	allow read: if (resource.data.status == "public" || resource.data.user_uid == request.auth.uid || hasRole("isAdmin") );
+      allow update, delete: if (resource.data.user_uid == request.auth.uid || hasRole("isAdmin") );
+      allow create: if request.auth != null;
+      
+
+    }
+
+    // Consensi privacy/email (popup al primo accesso): ognuno legge e scrive solo il proprio documento,
+    // e solo i campi del consenso. Niente cancellazione dal client.
+    match /users/{uid} {
+      function consentFields() {
+        return ['privacy_accepted', 'privacy_version', 'privacy_accepted_at', 'email_consent', 'email_consent_at'];
+      }
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(consentFields());
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(consentFields());
+      allow delete: if false;
+    }
+  }
+}
