@@ -67,10 +67,11 @@ import { SurveyPreviewPopoverComponent } from './components/survey-preview-popov
     providers: [
         { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
         OlMapComponent,
-        // Firebase Emulator Suite (solo configurazione "emulator", vedi firebase.emulator.json)
-        { provide: USE_AUTH_EMULATOR, useValue: environment.useEmulators ? ['http://localhost:9099', { disableWarnings: true }] : undefined },
-        { provide: USE_FIRESTORE_EMULATOR, useValue: environment.useEmulators ? ['localhost', 8080] : undefined },
-        { provide: USE_STORAGE_EMULATOR, useValue: environment.useEmulators ? ['localhost', 9199] : undefined },
+        // Firebase Emulator Suite (solo configurazione "emulator", vedi firebase.emulator.json).
+        // Host degli emulatori = host da cui e' aperta l'app: "localhost" sul PC, l'IP del PC da un telefono in LAN.
+        { provide: USE_AUTH_EMULATOR, useValue: environment.useEmulators ? ['http://' + location.hostname + ':9099', { disableWarnings: true }] : undefined },
+        { provide: USE_FIRESTORE_EMULATOR, useValue: environment.useEmulators ? [location.hostname, 8080] : undefined },
+        { provide: USE_STORAGE_EMULATOR, useValue: environment.useEmulators ? [location.hostname, 9199] : undefined },
     ],
     bootstrap: [AppComponent]
 })
