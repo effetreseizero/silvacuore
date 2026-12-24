@@ -3,7 +3,7 @@
  * Cambiarla (es. con la data della nuova informativa) fa ricomparire il popup di consenso a TUTTI gli utenti
  * al prossimo accesso: va fatto ogni volta che il testo dell'informativa cambia in modo sostanziale.
  */
-export const PRIVACY_POLICY_VERSION = '2026-12-21-bozza';
+export const PRIVACY_POLICY_VERSION = '2026-12-24';
 
 /**
  * Indirizzo dell'informativa completa. DA COMPLETARE (Giacomo / Universita' della Basilicata):

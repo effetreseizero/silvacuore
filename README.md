@@ -69,6 +69,10 @@ npm run serve:emulator    # terminal 2: app on http://localhost:8100
 - "Login con Google" opens the emulator's fake account page: create a test user (email already verified).
 - To test the manager: in the emulator UI create `roles/{uid}` with `isAdmin: true` (uid from the Auth tab).
 - Stop the emulators with Ctrl+C so that the data is exported to `./emulator-data`.
+- From a phone on the same network open `http://<PC IP>:8100`: the app talks to the emulators on the same host
+  it was loaded from. The ports 8100, 9099, 8080 and 9199 must be reachable from the LAN (VS Code setting
+  `"remote.localPortHost": "allInterfaces"` when using the dev container, plus the host firewall). Plain HTTP:
+  camera and photo library work, GPS does not (Safari requires HTTPS for geolocation).
 
 ### Docker (Development Container)
 

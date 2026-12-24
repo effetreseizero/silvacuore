@@ -124,14 +124,39 @@ describe('ConsentService', () => {
     expect(modals.length).toBe(1);
   });
 
-  it('consensi non leggibili (es. offline): non chiede di nuovo il consenso', async () => {
+  it('consensi non leggibili (es. dispositivo nuovo offline): chiede comunque il consenso', async () => {
     readError = { code: 'unavailable' };
+    modalResult = { role: 'accept', data: { emailConsent: false } };
 
     authState.next({ uid: 'u1', emailVerified: true });
     await flush();
 
-    expect(modals.length).toBe(0);
-    expect(signOuts).toBe(0);
+    expect(modals.length).toBe(1);
+    expect(writes.length).toBe(1);
+  });
+
+  it('whenSettled aspetta la chiusura del popup', async () => {
+    let close: (r: any) => void;
+    modalResult = null;
+    (service as any).modalController.create = async (options: any) => {
+      modals.push(options);
+      return { present: async () => undefined, onDidDismiss: () => new Promise(r => { close = r; }) };
+    };
+    let settled = false;
+    authState.next({ uid: 'u1', emailVerified: true });
+    service.whenSettled().then(() => { settled = true; });
+    await flush();
+    expect(modals.length).toBe(1);
+    expect(settled).toBeFalse();
+
+    close({ role: 'accept', data: { emailConsent: false } });
+    await flush();
+    expect(settled).toBeTrue();
+  });
+
+  it('whenSettled si risolve subito senza utente', async () => {
+    authState.next(null);
+    await expectAsync(service.whenSettled()).toBeResolved();
   });
 
   it('salvataggio rifiutato (es. regole non aggiornate): avvisa l\'utente', async () => {

@@ -4,7 +4,7 @@
 
 
 
-import { Component, OnInit,ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
 
 import { Router, ActivatedRoute, RouteReuseStrategy } from '@angular/router';
 import { IonContent,IonSlides, NavController,Platform, ToastController  } from '@ionic/angular';
@@ -66,7 +66,7 @@ import { LoadingController } from '@ionic/angular';
 import { OlMapComponentSurvey } from 'src/app/components/ol-map-survey/ol-map-survey.component';
 
 import { UserOptionsService } from '../../services/options/user-options.service';
-import { isNull } from 'mathjs';
+import { LocationService } from '../../services/location/location.service';
 
 
 
@@ -75,7 +75,7 @@ import { isNull } from 'mathjs';
   templateUrl: './survey.page.html',
   styleUrls: ['./survey.page.scss'],
 })
-export class SurveyPage implements OnInit {
+export class SurveyPage implements OnInit, OnDestroy {
 
   @ViewChild(IonContent) content: IonContent;
 
@@ -158,6 +158,7 @@ export class SurveyPage implements OnInit {
     private popoverController: PopoverController,
     public actionSheetController: ActionSheetController,
     private userOptionsService: UserOptionsService,
+    private locationService: LocationService,
     public platform: Platform
   ) {
     debugger;
@@ -186,7 +187,6 @@ export class SurveyPage implements OnInit {
    }
 
   ngOnInit() {
-    this.geolocationInit();
 
     //https://ionicacademy.com/pass-data-angular-router-ionic-4/
     this.activatedRoute.queryParams.subscribe(params => {
@@ -524,6 +524,10 @@ export class SurveyPage implements OnInit {
     });
 
     this.slideSelected = await this.surveySlider.getActiveIndex();
+    //posizione live solo sulla mappa: il permesso viene chiesto quando serve, non all'apertura del modulo
+    if (this.slideSelected === 3) {
+      this.geolocationInit();
+    }
   }
 
   async addPhotoToGallery(position) {
@@ -626,61 +630,65 @@ export class SurveyPage implements OnInit {
   }
 
   async getGpsPosition(){
-    Geolocation.getCurrentPosition().then(async(resp) => {
-      //patchValue: scrivere su surveyForm.value non persiste, il valore viene ricalcolato a ogni modifica del form
-      this.surveyForm.patchValue({
-        latitudine: resp.coords.latitude,
-        longitudine: resp.coords.longitude,
-        quota: resp.coords.altitude||0,
-        accuratezza: resp.coords.accuracy||-1,
-      });
-
-      this.gpsPositionSetted = true;
-
-      this.surveyPositionVectorSource.clear();
-      let surveyPositionFeature = new Feature();
-      
-      surveyPositionFeature.setGeometry(new Point(fromLonLat([this.surveyForm.getRawValue()["longitudine"], this.surveyForm.getRawValue()["latitudine"]])));
-      this.surveyPositionVectorSource.addFeature(surveyPositionFeature)
-
-      this.olMapComponentSurvey.centerOn(this.surveyForm.getRawValue()["longitudine"],this.surveyForm.getRawValue()["latitudine"]);
-
-      const toast = await this.toastController.create({
-        cssClass:"basic-toast",
-        color:"light",
-        message: "Posizione GPS acquisita",
-        position: 'top',
-        buttons: [
-         
-        ],
-        duration: 4000
-      });
-      toast.present();
-
-    }).catch(async(error) => {
-      const toast = await this.toastController.create({
-        cssClass:"basic-toast",
-        color:"light",
-        message: "Errore nella posizione GPS",
-        position: 'top',
-        buttons: [
-         
-        ],
-        duration: 4000
-      });
-      toast.present();
+    const loading = await this.loadingController.create({ message: 'Rilevamento posizione GPS…' });
+    await loading.present();
+    let resp;
+    try {
+      resp = await this.locationService.getPosition();
+    } catch (error) {
       console.log('Error getting location', error);
+      await loading.dismiss();
+      await this.showLocationError(error);
+      return;
+    }
+    await loading.dismiss();
+
+    //patchValue: scrivere su surveyForm.value non persiste, il valore viene ricalcolato a ogni modifica del form
+    this.surveyForm.patchValue({
+      latitudine: resp.coords.latitude,
+      longitudine: resp.coords.longitude,
+      quota: resp.coords.altitude||0,
+      accuratezza: resp.coords.accuracy||-1,
     });
+
+    this.gpsPositionSetted = true;
+
+    this.surveyPositionVectorSource.clear();
+    let surveyPositionFeature = new Feature();
+    surveyPositionFeature.setGeometry(new Point(fromLonLat([resp.coords.longitude, resp.coords.latitude])));
+    this.surveyPositionVectorSource.addFeature(surveyPositionFeature)
+
+    this.olMapComponentSurvey.centerOn(resp.coords.longitude, resp.coords.latitude);
+    this.geolocationInit();
+
+    const toast = await this.toastController.create({
+      cssClass:"basic-toast",
+      color:"light",
+      message: "Posizione GPS acquisita" + (resp.coords.accuracy ? " (precisione " + Math.round(resp.coords.accuracy) + " m)" : ""),
+      position: 'top',
+      duration: 4000
+    });
+    toast.present();
   }
 
-
-  centerOnGPS(){
-    Geolocation.getCurrentPosition().then((resp) => {
+  async centerOnGPS(){
+    try {
+      const resp = await this.locationService.getPosition();
       this.olMapComponentSurvey.centerOn(resp.coords.longitude,resp.coords.latitude);
-      
-    }).catch((error) => {
+      this.geolocationInit();
+    } catch (error) {
       console.log('Error getting location', error);
+      await this.showLocationError(error);
+    }
+  }
+
+  private async showLocationError(error) {
+    const alert = await this.alertController.create({
+      header: 'Posizione non disponibile',
+      message: this.locationService.messageFor(error),
+      buttons: ['Ok']
     });
+    await alert.present();
   }
 
   async getMapPosition(){
@@ -810,35 +818,37 @@ export class SurveyPage implements OnInit {
    * Geolocation init 
    */
 
-  public geolocationInit(){
-    Geolocation.watchPosition(
-      {maximumAge: 1000, timeout: 5000, enableHighAccuracy: true},
-      (resp) => {
-        if(!isNull(resp)){
-          this.geoLocationWatchStarted = true;
-          if("coords" in resp){
-            this.coords.push({
-              latitude:resp.coords.latitude,
-              longitude:resp.coords.longitude,
-              altitude: resp.coords.altitude,
-              accuracy:resp.coords.accuracy,
-              timestamp:resp.timestamp
-            });
-            this.lastcoords = this.coords[this.coords.length-1];
-    
-            this.gpsPositionVectorSource.clear();
-            let gpsPositionFeature = new Feature();
-            gpsPositionFeature.setGeometry(this.lastcoords.longitudine&&this.lastcoords.latitudine ? new Point(fromLonLat([this.lastcoords.longitudine, this.lastcoords.latitudine])) : null);
-            this.gpsPositionVectorSource.addFeature(gpsPositionFeature)
-            
-            if(this.newsurvey){
-              //this.olMapComponentSurvey.centerOn(this.lastcoords.longitude,this.lastcoords.latitude);
-            }
-          }
-        }
-      }
-    );
+  public async geolocationInit(){
+    if (this.geoLocationWatchStarted) {
+      return;
+    }
+    this.geoLocationWatchStarted = true;
+    this.geoLocationWatch = await this.locationService.watch((resp) => {
+      this.lastcoords = {
+        latitude: resp.coords.latitude,
+        longitude: resp.coords.longitude,
+        altitude: resp.coords.altitude,
+        accuracy: resp.coords.accuracy,
+        timestamp: resp.timestamp
+      };
+      //punto blu della posizione attuale (prima usava longitudine/latitudine, campi inesistenti: non compariva mai)
+      this.gpsPositionVectorSource.clear();
+      const gpsPositionFeature = new Feature();
+      gpsPositionFeature.setGeometry(new Point(fromLonLat([this.lastcoords.longitude, this.lastcoords.latitude])));
+      this.gpsPositionVectorSource.addFeature(gpsPositionFeature);
+    }, (error) => {
+      // nessun messaggio qui: l'errore viene spiegato quando l'utente chiede esplicitamente la posizione
+      console.log('Posizione live non disponibile', error);
+    });
+    if (!this.geoLocationWatch) {
+      this.geoLocationWatchStarted = false;
+    }
+  }
 
+  ngOnDestroy() {
+    this.locationService.stopWatch(this.geoLocationWatch);
+    this.geoLocationWatch = null;
+    this.geoLocationWatchStarted = false;
   }
 
   /**
