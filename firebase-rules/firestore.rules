@@ -16,11 +16,19 @@ service cloud.firestore {
       
 
     }
-    
-    
+
+    // Consensi privacy/email (popup al primo accesso): ognuno legge e scrive solo il proprio documento,
+    // e solo i campi del consenso. Niente cancellazione dal client.
+    match /users/{uid} {
+      function consentFields() {
+        return ['privacy_accepted', 'privacy_version', 'privacy_accepted_at', 'email_consent', 'email_consent_at'];
+      }
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(consentFields());
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(consentFields());
+      allow delete: if false;
+    }
   }
 }
-
-
-
-
