@@ -3,7 +3,11 @@
 // The list of file replacements can be found in `angular.json`.
 
 export const environment = {
-  production: false
+  production: false,
+  // true solo in environment.emulator.ts (sviluppo locale con Firebase Emulator Suite)
+  useEmulators: false,
+  // null: si usa firebaseConfig di src/app/credentials.ts
+  firebaseConfig: null as any,
 };
 
 /*

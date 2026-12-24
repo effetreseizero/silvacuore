@@ -1,0 +1,108 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title color="light">Privacy</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<!--
+  Testo dell'informativa. Quando cambia in modo sostanziale aggiornare PRIVACY_POLICY_VERSION
+  in services/consent/privacy.config.ts: il popup verra' richiesto di nuovo a tutti gli utenti.
+-->
+<ion-content class="ion-padding">
+  <h2>Informativa sul trattamento dei dati personali</h2>
+  <p class="intro">ai sensi dell'art. 13 del Regolamento (UE) 2016/679 (GDPR)</p>
+
+  <h3>1. Titolare del trattamento</h3>
+  <p>
+    Il titolare del trattamento è l'Università degli Studi della Basilicata – Scuola di Scienze Agrarie,
+    Forestali, Alimentari ed Ambientali (SAFE), che coordina il progetto SilvaCuore. L'applicazione è
+    sviluppata e gestita da Effetreseizero srl, che opera come responsabile del trattamento. I recapiti per
+    contattare il titolare sono pubblicati sul sito www.silvacuore.org.
+  </p>
+
+  <h3>2. Dati trattati</h3>
+  <ul>
+    <li><strong>Dati dell'account:</strong> indirizzo email e, se accedi con Google, nome e immagine del profilo.</li>
+    <li><strong>Dati delle segnalazioni:</strong> località, data e ora dell'osservazione, descrizione del
+      fenomeno, posizione geografica (coordinate GPS o punto scelto sulla mappa) e fotografie.</li>
+    <li><strong>Preferenze:</strong> le scelte espresse in questa finestra, con data e versione dell'informativa.</li>
+  </ul>
+
+  <h3>3. Finalità e base giuridica</h3>
+  <ul>
+    <li>Gestire il tuo account e le tue segnalazioni, e svolgere attività di ricerca scientifica e
+      monitoraggio dello stato di salute dei boschi italiani: base giuridica è il tuo consenso
+      (art. 6, par. 1, lett. a GDPR) e il perseguimento di finalità di interesse pubblico e di ricerca
+      dell'Università (art. 6, par. 1, lett. e GDPR).</li>
+    <li>Inviarti email sullo stato delle tue segnalazioni e comunicazioni sul progetto, solo se lo
+      richiedi con l'apposita opzione: base giuridica è il tuo consenso, revocabile in ogni momento.</li>
+  </ul>
+
+  <h3>4. Pubblicazione delle segnalazioni</h3>
+  <p>
+    Le segnalazioni approvate dallo staff vengono pubblicate sulla mappa pubblica con posizione, località,
+    data, descrizione e prima fotografia. Il tuo nome e il tuo indirizzo email non vengono mai pubblicati.
+    Ti chiediamo di non fotografare persone, targhe o altri dati che permettano di identificare terzi; lo
+    staff può decidere di non pubblicare le fotografie.
+  </p>
+
+  <h3>5. Modalità del trattamento e destinatari</h3>
+  <p>
+    I dati sono trattati con strumenti informatici e conservati sui servizi cloud di Google Firebase
+    (Google Ireland Ltd), che agisce come responsabile del trattamento. Eventuali trasferimenti verso
+    paesi extra UE avvengono sulla base delle garanzie previste dagli artt. 45 e 46 GDPR. I dati possono
+    essere consultati dal personale del progetto e dai ricercatori autorizzati; non sono ceduti a terzi
+    per finalità commerciali. I dati delle segnalazioni possono essere utilizzati, in forma aggregata o
+    anonima, in pubblicazioni scientifiche.
+  </p>
+
+  <h3>6. Conservazione</h3>
+  <p>
+    I dati dell'account sono conservati finché l'account resta attivo. Le segnalazioni sono conservate
+    per il tempo necessario alle finalità di ricerca e monitoraggio; puoi chiederne in ogni momento la
+    cancellazione.
+  </p>
+
+  <h3>7. I tuoi diritti</h3>
+  <p>
+    Puoi esercitare in qualsiasi momento i diritti previsti dagli artt. 15–22 GDPR: accesso, rettifica,
+    cancellazione, limitazione, portabilità e opposizione al trattamento, oltre alla revoca del consenso
+    senza pregiudicare la liceità del trattamento svolto prima della revoca. Hai inoltre il diritto di
+    proporre reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it).
+  </p>
+  <p>
+    Il consenso al trattamento dei dati è necessario per inviare segnalazioni: senza di esso non è
+    possibile utilizzare l'area riservata dell'applicazione.
+  </p>
+
+  <p *ngIf="privacyPolicyUrl">
+    <a [href]="privacyPolicyUrl" target="_blank" rel="noopener">Leggi l'informativa completa</a>
+  </p>
+
+  <ion-list lines="none" class="consents">
+    <ion-item>
+      <ion-checkbox slot="start" [(ngModel)]="privacyAccepted"></ion-checkbox>
+      <ion-label class="ion-text-wrap">
+        Ho letto l'informativa e acconsento al trattamento dei miei dati personali <strong>(obbligatorio)</strong>
+      </ion-label>
+    </ion-item>
+    <ion-item>
+      <ion-checkbox slot="start" [(ngModel)]="emailConsent"></ion-checkbox>
+      <ion-label class="ion-text-wrap">
+        Voglio ricevere email da SilvaCuore: avvisi sullo stato delle mie segnalazioni e comunicazioni sul
+        progetto <strong>(facoltativo)</strong>. Puoi cambiare idea in qualsiasi momento dalla pagina del tuo account.
+      </ion-label>
+    </ion-item>
+  </ion-list>
+</ion-content>
+
+<ion-footer>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button color="medium" (click)="refuse()">Rifiuta ed esci</ion-button>
+    </ion-buttons>
+    <ion-buttons slot="end">
+      <ion-button fill="solid" color="primary" [disabled]="!privacyAccepted" (click)="accept()">Accetto</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-footer>

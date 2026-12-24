@@ -6,6 +6,7 @@ import { StatusBar , Style} from '@capacitor/status-bar';
 
 import {CoreFacade} from "./services/storage/core.facade"
 import {User} from 'src/app/services/storage/user';
+import { ConsentService } from './services/consent/consent.service';
 
 
 @Component({
@@ -43,10 +44,13 @@ export class AppComponent {
 
   constructor(
     private platform: Platform,
-    private coreFacade: CoreFacade
+    private coreFacade: CoreFacade,
+    private consentService: ConsentService
 
   ) {
     this.initializeApp();
+    //popup consenso privacy/email al primo accesso o quando cambia la versione dell'informativa
+    this.consentService.start();
     this.coreFacade.getUser().subscribe((user)=>{
       this.user=user;
       if(this.user==undefined){

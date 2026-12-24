@@ -35,3 +35,6 @@ npm-debug.log*
 /plugins
 /www
 .firebase/hosting.d3d3.cache
+
+# Firebase Emulator Suite: dati locali (npm run emulators)
+/emulator-data
