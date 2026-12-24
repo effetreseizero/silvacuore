@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+  	match /roles/{role} {
+    	allow read: if resource.id == request.auth.uid;
+    }
+ 
+  	match /surveys/{survey} {
+    
+    	function hasRole(userRole) {    
+ 				return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data[userRole]
+			}
+    	allow read: if (resource.data.status == "public" || resource.data.user_uid == request.auth.uid || hasRole("isAdmin") );
+      allow update, delete: if (resource.data.user_uid == request.auth.uid || hasRole("isAdmin") );
+      allow create: if request.auth != null;
+      
+
+    }
+    
+    
+  }
+}
+
+
+
+
